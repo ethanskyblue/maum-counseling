@@ -520,7 +520,7 @@
 </div>
 
 <!-- jsPDF CDN -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
 
 <script>
 /* ══════════════════════════════════════
@@ -852,65 +852,85 @@ function closePdfModal() {
 }
 
 function downloadPdf() {
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+  const now = new Date().toLocaleString('ko-KR');
+  const dateStr = new Date().toISOString().slice(0,10);
 
-  // 한글 폰트가 없으므로 영문/한글 혼용을 위해 텍스트 분리 처리
-  const pageW  = doc.internal.pageSize.getWidth();
-  const margin = 18;
-  const maxW   = pageW - margin * 2;
-  const now    = new Date().toLocaleString('ko-KR');
-
-  // 제목
-  doc.setFontSize(18);
-  doc.setTextColor(80, 60, 200);
-  doc.text('Maum-i AI Counseling Record', margin, 24);
-
-  doc.setFontSize(10);
-  doc.setTextColor(100, 100, 130);
-  doc.text(`Generated: ${now}`, margin, 31);
-
-  // 구분선
-  doc.setDrawColor(180, 170, 255);
-  doc.line(margin, 34, pageW - margin, 34);
-
-  let y = 42;
-  doc.setFontSize(11);
-
-  messages.forEach((m, i) => {
-    const isAI   = m.role === 'assistant';
-    const label  = isAI ? '[Maum-i]' : '[Client]';
-    const color  = isAI ? [80,100,200] : [60,60,80];
-
-    // 역할 라벨
-    doc.setTextColor(...color);
-    doc.setFont(undefined, 'bold');
-    doc.text(label, margin, y);
-    y += 6;
-
-    // 본문 (줄바꿈 처리)
-    doc.setFont(undefined, 'normal');
-    doc.setTextColor(40, 40, 60);
-    const lines = doc.splitTextToSize(m.content, maxW);
-    lines.forEach(line => {
-      if (y > 270) { doc.addPage(); y = 20; }
-      doc.text(line, margin, y);
-      y += 5.5;
-    });
-    y += 4;
-
-    if (y > 270) { doc.addPage(); y = 20; }
+  // 대화 내용을 HTML로 변환
+  let dialogHTML = '';
+  messages.forEach(m => {
+    const isAI  = m.role === 'assistant';
+    const label = isAI ? '🌙 마음이' : '👤 내담자';
+    const color = isAI ? '#3d3dcc' : '#333';
+    const bg    = isAI ? '#f0f0ff' : '#f9f9f9';
+    const text  = m.content
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/
+/g,'<br>');
+    dialogHTML += `
+      <div style="margin-bottom:16px;padding:12px 14px;border-radius:10px;background:${bg};border-left:3px solid ${color};">
+        <div style="font-size:11px;font-weight:700;color:${color};margin-bottom:6px;">${label}</div>
+        <div style="font-size:13px;color:#222;line-height:1.7;">${text}</div>
+      </div>`;
   });
 
-  // 하단 고지
-  doc.setFontSize(9);
-  doc.setTextColor(150, 150, 170);
-  doc.line(margin, y + 2, pageW - margin, y + 2);
-  doc.text('* This record is AI-generated and does not replace professional medical/counseling services.', margin, y + 8);
-  doc.text('Crisis Hotline (Korea): 1393 (24hrs)', margin, y + 14);
+  // 인쇄용 HTML 생성
+  const printHTML = `<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <title>마음이 상담기록_${dateStr}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    @media print {
+      @page { margin: 18mm 15mm; }
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+    body {
+      font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', '맑은 고딕', sans-serif;
+      background: #fff; color: #111; margin: 0; padding: 24px;
+    }
+    .header {
+      border-bottom: 2px solid #5b4dbe;
+      padding-bottom: 14px; margin-bottom: 20px;
+    }
+    .title {
+      font-size: 20px; font-weight: 700;
+      color: #5b4dbe; margin-bottom: 4px;
+    }
+    .meta { font-size: 11px; color: #888; }
+    .footer {
+      margin-top: 28px; padding-top: 12px;
+      border-top: 1px solid #ddd;
+      font-size: 10.5px; color: #999; line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">🌙 마음이 AI 심리상담 기록</div>
+    <div class="meta">생성일시: ${now} &nbsp;|&nbsp; 총 ${messages.length}개 메시지</div>
+  </div>
+  ${dialogHTML}
+  <div class="footer">
+    ※ 이 상담 기록은 AI가 생성한 내용이며, 전문 의료·상담 서비스를 대체하지 않습니다.<br>
+    위기상담: 자살예방상담전화 <strong>1393</strong> (24시간 무료) &nbsp;|&nbsp; 정신건강위기상담 <strong>1577-0199</strong>
+  </div>
+</body>
+</html>`;
 
-  const filename = `maumi_counseling_${new Date().toISOString().slice(0,10)}.pdf`;
-  doc.save(filename);
+  // 새 창에서 인쇄 → PDF 저장
+  const win = window.open('', '_blank', 'width=800,height=900');
+  win.document.write(printHTML);
+  win.document.close();
+  // 구글 폰트 로딩 후 인쇄
+  win.onload = () => {
+    setTimeout(() => {
+      win.focus();
+      win.print();
+      // 인쇄 대화상자 닫힌 후 창 닫기
+      win.onafterprint = () => win.close();
+    }, 800);
+  };
   closePdfModal();
 }
 
