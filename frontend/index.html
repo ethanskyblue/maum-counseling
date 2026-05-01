@@ -147,10 +147,9 @@
     #api-modal{
       position:fixed;inset:0;z-index:100;
       background:rgba(0,0,0,.75);backdrop-filter:blur(6px);
-      display:flex;align-items:flex-end;justify-content:center;
-      opacity:0;pointer-events:none;transition:opacity .3s;
+      display:none;align-items:flex-end;justify-content:center;
     }
-    #api-modal.open{opacity:1;pointer-events:all;}
+    #api-modal.open{display:flex;}
     .api-sheet{
       background:var(--bg-card);
       border:1px solid var(--border);
@@ -355,10 +354,10 @@
     #pdf-modal{
       position:fixed;inset:0;z-index:200;
       background:rgba(0,0,0,.8);backdrop-filter:blur(6px);
-      display:flex;align-items:flex-end;justify-content:center;
-      opacity:0;pointer-events:none;transition:opacity .3s;
+      display:none;align-items:flex-end;justify-content:center;
+      opacity:1;pointer-events:none;transition:opacity .3s;
     }
-    #pdf-modal.open{opacity:1;pointer-events:all;}
+    #pdf-modal.open{display:flex;}
     .pdf-sheet{
       background:var(--bg-card);border:1px solid var(--border);
       border-radius:24px 24px 0 0;
@@ -386,10 +385,10 @@
     #info-modal{
       position:fixed;inset:0;z-index:200;
       background:rgba(0,0,0,.75);backdrop-filter:blur(5px);
-      display:flex;align-items:flex-end;justify-content:center;
-      opacity:0;pointer-events:none;transition:opacity .3s;
+      display:none;align-items:flex-end;justify-content:center;
+      opacity:1;pointer-events:none;transition:opacity .3s;
     }
-    #info-modal.open{opacity:1;pointer-events:all;}
+    #info-modal.open{display:flex;}
     .info-sheet{
       background:var(--bg-card);border:1px solid var(--border);
       border-radius:24px 24px 0 0;
