@@ -11,8 +11,8 @@ COPY backend/ ./backend/
 COPY frontend/ ./frontend/
 COPY data/ ./data/
 
-# 포트 노출
+# 포트 노출 (Railway는 $PORT를 동적으로 할당)
 EXPOSE 8000
 
-# 실행
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# shell 형식으로 실행해야 $PORT 환경변수가 정상 치환됨
+CMD uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}
