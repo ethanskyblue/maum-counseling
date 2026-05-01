@@ -46,8 +46,8 @@
     /* ══════════════════════════════════════
        공통 화면 컨테이너
     ══════════════════════════════════════ */
-    .screen{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .35s ease,transform .35s ease;}
-    .screen.hidden{opacity:0;pointer-events:none;transform:scale(.97);}
+    .screen{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+    .screen.hidden{display:none !important;}
 
     /* ══════════════════════════════════════
        ① 잠금 화면 — 밝은 테마
@@ -199,12 +199,11 @@
        ③ 채팅 화면
     ══════════════════════════════════════ */
     #chat-screen{
-      position:fixed;inset:0;z-index:1;
+      position:fixed;inset:0;z-index:2;
       display:flex;flex-direction:column;
       max-width:480px;margin:0 auto;
-      opacity:1;
     }
-    #chat-screen.hidden{opacity:0;pointer-events:none;}
+    #chat-screen.hidden{display:none !important;}
 
     /* 헤더 */
     header{
@@ -410,7 +409,7 @@
   </style>
 </head>
 <body>
-<div class="aurora" id="aurora-bg"></div>
+<div class="aurora" id="aurora-bg" style="display:none;"></div>
 
 <!-- ══════════════════════════════════════
      ① 잠금 화면 (밝은 테마)
@@ -457,7 +456,7 @@
 <!-- ══════════════════════════════════════
      ③ 채팅 화면
 ══════════════════════════════════════ -->
-<div id="chat-screen" class="hidden">
+<div id="chat-screen" style="display:none;">
   <header>
     <div class="hd-avatar">🌙</div>
     <div class="hd-info">
@@ -537,8 +536,7 @@ let apiKey     = '';
    초기화
 ══════════════════════════════════════ */
 window.addEventListener('load', () => {
-  // 오로라는 채팅 화면에서만
-  document.getElementById('aurora-bg').style.display = 'none';
+  // 오로라는 채팅 화면 진입 시에만 표시
 
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
@@ -602,9 +600,9 @@ function unlockSuccess(btn) {
 }
 
 function lockApp() {
-  document.getElementById('chat-screen').classList.add('hidden');
+  document.getElementById('chat-screen').style.display = 'none';
   document.getElementById('aurora-bg').style.display = 'none';
-  document.getElementById('lock-screen').classList.remove('hidden');
+  document.getElementById('lock-screen').style.display = 'flex';
   setFpStatus('', '');
   messages = [];
   document.getElementById('chat-area').innerHTML = '';
@@ -659,10 +657,11 @@ document.getElementById('api-key-input').addEventListener('keydown', (e) => {
    채팅 화면 진입
 ══════════════════════════════════════ */
 function goToChat() {
-  document.getElementById('lock-screen').classList.add('hidden');
+  const ls = document.getElementById('lock-screen');
+  ls.style.display = 'none';
   document.getElementById('aurora-bg').style.display = 'block';
   const cs = document.getElementById('chat-screen');
-  cs.classList.remove('hidden');
+  cs.style.display = 'flex';
 
   if (messages.length === 0) {
     addDateDivider();
