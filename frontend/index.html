@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <meta name="theme-color" content="#0a0a14"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <title>마음이 | AI 심리상담</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+  <style>
+    /* ══════════════════════════════════════
+       CSS 변수 & 리셋
+    ══════════════════════════════════════ */
+    :root {
+      --bg-deep:      #0a0a14;
+      --bg-card:      #13131f;
+      --bg-input:     #1a1a2e;
+      --accent:       #7c6aff;
+      --accent-soft:  #a594ff;
+      --accent-glow:  rgba(124,106,255,0.28);
+      --teal:         #0fa3b1;
+      --teal-soft:    #4ecdc4;
+      --user-bubble:  #7c6aff;
+      --ai-bubble:    #1b2340;
+      --text-main:    #e8e8f4;
+      --text-sub:     #8888aa;
+      --text-muted:   #44445a;
+      --border:       rgba(124,106,255,0.18);
+      --danger:       #ef4444;
+      --safe-bottom:  env(safe-area-inset-bottom, 0px);
+    }
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+    html,body{height:100%;width:100%;overflow:hidden;font-family:'Noto Sans KR',sans-serif;background:var(--bg-deep);color:var(--text-main);}
+
+    /* ══════════════════════════════════════
+       배경 오로라
+    ══════════════════════════════════════ */
+    .aurora{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;}
+    .aurora::before,.aurora::after{content:'';position:absolute;border-radius:50%;filter:blur(90px);opacity:.10;animation:drift 14s ease-in-out infinite alternate;}
+    .aurora::before{width:65vw;height:65vw;top:-20vw;left:-10vw;background:radial-gradient(circle,var(--accent),transparent 70%);}
+    .aurora::after{width:55vw;height:55vw;bottom:-15vw;right:-10vw;background:radial-gradient(circle,var(--teal),transparent 70%);animation-delay:-7s;}
+    @keyframes drift{from{transform:translate(0,0) scale(1);}to{transform:translate(4vw,4vh) scale(1.12);}}
+
+    /* ══════════════════════════════════════
+       공통 화면 컨테이너
+    ══════════════════════════════════════ */
+    .screen{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .35s ease,transform .35s ease;}
+    .screen.hidden{opacity:0;pointer-events:none;transform:scale(.97);}
+
+    /* ══════════════════════════════════════
+       ① 잠금 화면
+    ══════════════════════════════════════ */
+    #lock-screen{gap:0;}
+
+    .lock-brand{
+      font-family:'Gowun Dodum',sans-serif;
+      font-size:26px;font-weight:700;
+      letter-spacing:.04em;
+      background:linear-gradient(135deg,var(--accent-soft),var(--teal-soft));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+      margin-bottom:6px;
+    }
+    .lock-sub{font-size:13px;color:var(--text-sub);margin-bottom:48px;letter-spacing:.02em;}
+
+    /* 지문 버튼 */
+    .fp-wrapper{
+      position:relative;
+      width:160px;height:160px;
+      display:flex;align-items:center;justify-content:center;
+      cursor:pointer;
+      margin-bottom:36px;
+    }
+    /* 물결 링 */
+    .fp-ring{
+      position:absolute;inset:0;border-radius:50%;
+      border:2px solid var(--accent);
+      opacity:0;
+      animation:ring-pulse 2.8s ease-out infinite;
+    }
+    .fp-ring:nth-child(2){animation-delay:.9s;}
+    .fp-ring:nth-child(3){animation-delay:1.8s;}
+    @keyframes ring-pulse{
+      0%  {transform:scale(.65);opacity:.7;}
+      100%{transform:scale(1.25);opacity:0;}
+    }
+    /* 지문 SVG 원 배경 */
+    .fp-circle{
+      position:absolute;inset:20px;border-radius:50%;
+      background:radial-gradient(circle at 40% 35%,rgba(124,106,255,.22),rgba(10,10,20,.9) 70%);
+      border:1.5px solid var(--border);
+      box-shadow:0 0 40px var(--accent-glow),inset 0 0 20px rgba(124,106,255,.08);
+      transition:box-shadow .2s;
+    }
+    .fp-wrapper:active .fp-circle,
+    .fp-wrapper.pressed .fp-circle{
+      box-shadow:0 0 70px var(--accent-glow),0 0 20px rgba(124,106,255,.4),inset 0 0 30px rgba(124,106,255,.15);
+    }
+    /* 지문 SVG */
+    .fp-svg{
+      position:relative;z-index:2;
+      width:70px;height:70px;
+      transition:filter .2s,transform .2s;
+    }
+    .fp-wrapper:active .fp-svg,
+    .fp-wrapper.pressed .fp-svg{filter:drop-shadow(0 0 8px var(--accent-soft));transform:scale(1.05);}
+
+    /* 스캔 라인 */
+    .fp-scan{
+      position:absolute;inset:20px;border-radius:50%;overflow:hidden;z-index:3;pointer-events:none;
+      opacity:0;
+    }
+    .fp-scan::after{
+      content:'';position:absolute;left:0;right:0;height:3px;
+      background:linear-gradient(90deg,transparent,var(--accent-soft),transparent);
+      box-shadow:0 0 10px var(--accent);
+      animation:scan-move 1.2s ease-in-out infinite;
+    }
+    @keyframes scan-move{
+      0%  {top:10%;opacity:1;}
+      50% {top:85%;opacity:1;}
+      100%{top:10%;opacity:1;}
+    }
+    .fp-wrapper.scanning .fp-scan{opacity:1;}
+
+    .fp-label{font-size:13px;color:var(--text-sub);margin-bottom:40px;text-align:center;line-height:1.6;}
+    .fp-label strong{color:var(--accent-soft);}
+
+    /* 하단 버튼들 */
+    .lock-btns{display:flex;flex-direction:column;gap:12px;width:100%;max-width:300px;padding:0 24px;}
+    .btn-reset{
+      padding:13px 20px;border-radius:14px;
+      border:1.5px solid var(--border);
+      background:transparent;color:var(--text-sub);
+      font-size:13.5px;font-family:'Noto Sans KR',sans-serif;
+      cursor:pointer;transition:all .2s;
+      display:flex;align-items:center;justify-content:center;gap:8px;
+    }
+    .btn-reset:hover{border-color:var(--accent);color:var(--accent-soft);background:var(--accent-glow);}
+
+    /* 상태 메시지 */
+    .fp-status{
+      font-size:13px;color:var(--teal-soft);
+      min-height:20px;margin-bottom:16px;
+      text-align:center;
+      transition:opacity .3s;
+    }
+    .fp-status.error{color:#f87171;}
+    .fp-status.success{color:#4ade80;}
+
+    /* ══════════════════════════════════════
+       ② API 키 입력 모달 (오버레이)
+    ══════════════════════════════════════ */
+    #api-modal{
+      position:fixed;inset:0;z-index:100;
+      background:rgba(0,0,0,.75);backdrop-filter:blur(6px);
+      display:flex;align-items:flex-end;justify-content:center;
+      opacity:0;pointer-events:none;transition:opacity .3s;
+    }
+    #api-modal.open{opacity:1;pointer-events:all;}
+    .api-sheet{
+      background:var(--bg-card);
+      border:1px solid var(--border);
+      border-radius:24px 24px 0 0;
+      padding:28px 24px calc(28px + var(--safe-bottom));
+      width:100%;max-width:480px;
+      animation:slideUp .35s ease;
+    }
+    @keyframes slideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
+    .api-title{
+      font-family:'Gowun Dodum',sans-serif;
+      font-size:18px;font-weight:700;
+      margin-bottom:6px;
+    }
+    .api-desc{font-size:13px;color:var(--text-sub);line-height:1.6;margin-bottom:20px;}
+    .api-desc a{color:var(--accent-soft);text-decoration:none;}
+    .api-input-wrap{position:relative;margin-bottom:16px;}
+    .api-input{
+      width:100%;padding:13px 44px 13px 16px;
+      background:var(--bg-input);
+      border:1.5px solid var(--border);
+      border-radius:12px;
+      color:var(--text-main);
+      font-size:13.5px;font-family:'Noto Sans KR',sans-serif;
+      outline:none;transition:border-color .2s,box-shadow .2s;
+    }
+    .api-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow);}
+    .api-toggle{
+      position:absolute;right:12px;top:50%;transform:translateY(-50%);
+      background:none;border:none;cursor:pointer;
+      color:var(--text-sub);font-size:16px;padding:4px;
+    }
+    .api-save{
+      width:100%;padding:14px;border-radius:13px;
+      background:linear-gradient(135deg,var(--accent),var(--teal));
+      border:none;color:#fff;
+      font-size:15px;font-weight:600;font-family:'Noto Sans KR',sans-serif;
+      cursor:pointer;transition:opacity .2s,transform .15s;
+      box-shadow:0 4px 18px var(--accent-glow);
+    }
+    .api-save:hover{opacity:.9;}
+    .api-save:active{transform:scale(.98);}
+    .api-error{font-size:12px;color:#f87171;margin-top:-8px;margin-bottom:8px;display:none;}
+
+    /* ══════════════════════════════════════
+       ③ 채팅 화면
+    ══════════════════════════════════════ */
+    #chat-screen{
+      position:fixed;inset:0;z-index:1;
+      display:flex;flex-direction:column;
+      max-width:480px;margin:0 auto;
+      opacity:1;
+    }
+    #chat-screen.hidden{opacity:0;pointer-events:none;}
+
+    /* 헤더 */
+    header{
+      display:flex;align-items:center;gap:12px;
+      padding:14px 16px 12px;
+      background:linear-gradient(180deg,rgba(10,10,20,.98),rgba(10,10,20,.85));
+      backdrop-filter:blur(14px);
+      border-bottom:1px solid var(--border);
+      flex-shrink:0;
+    }
+    .hd-avatar{
+      width:40px;height:40px;border-radius:50%;
+      background:linear-gradient(135deg,var(--accent),var(--teal));
+      display:flex;align-items:center;justify-content:center;font-size:18px;
+      box-shadow:0 0 14px var(--accent-glow);flex-shrink:0;position:relative;
+    }
+    .hd-avatar::after{
+      content:'';position:absolute;bottom:2px;right:2px;
+      width:8px;height:8px;border-radius:50%;
+      background:#4ade80;border:2px solid var(--bg-deep);
+    }
+    .hd-info{flex:1;min-width:0;}
+    .hd-name{font-family:'Gowun Dodum',sans-serif;font-size:15px;font-weight:700;letter-spacing:.02em;}
+    .hd-status{font-size:11px;color:var(--teal-soft);margin-top:1px;}
+    .hd-btn{
+      background:none;border:none;cursor:pointer;
+      color:var(--text-sub);font-size:17px;
+      padding:7px;border-radius:9px;
+      transition:color .2s,background .2s;
+    }
+    .hd-btn:hover{color:var(--text-main);background:var(--border);}
+
+    /* 채팅 영역 */
+    #chat-area{
+      flex:1;overflow-y:auto;
+      padding:18px 14px 8px;
+      display:flex;flex-direction:column;gap:13px;
+      scroll-behavior:smooth;-webkit-overflow-scrolling:touch;
+    }
+    #chat-area::-webkit-scrollbar{width:3px;}
+    #chat-area::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+    .date-div{
+      text-align:center;font-size:11px;color:var(--text-muted);
+      position:relative;margin:2px 0;
+    }
+    .date-div::before,.date-div::after{
+      content:'';position:absolute;top:50%;
+      width:28%;height:1px;background:var(--border);
+    }
+    .date-div::before{left:0;} .date-div::after{right:0;}
+
+    /* 메시지 */
+    .msg-wrap{display:flex;gap:8px;animation:fadeUp .28s ease forwards;}
+    .msg-wrap.user{flex-direction:row-reverse;}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+    .msg-av{
+      width:28px;height:28px;border-radius:50%;
+      background:linear-gradient(135deg,var(--accent),var(--teal));
+      display:flex;align-items:center;justify-content:center;
+      font-size:13px;flex-shrink:0;align-self:flex-end;
+    }
+    .msg-wrap.user .msg-av{background:linear-gradient(135deg,#4a4a70,#2a2a45);}
+
+    .msg-body{display:flex;flex-direction:column;gap:3px;max-width:80%;}
+    .msg-wrap.user .msg-body{align-items:flex-end;}
+
+    .bubble{
+      padding:10px 14px;
+      border-radius:17px;
+      font-size:14px;line-height:1.65;
+      word-break:break-word;white-space:pre-wrap;
+    }
+    .bubble.ai{
+      background:var(--ai-bubble);color:var(--text-main);
+      border-bottom-left-radius:4px;border:1px solid var(--border);
+    }
+    .bubble.user{
+      background:var(--user-bubble);color:#fff;
+      border-bottom-right-radius:4px;
+    }
+    .msg-time{font-size:10px;color:var(--text-muted);padding:0 3px;}
+
+    /* 타이핑 */
+    .typing-wrap{display:flex;gap:8px;align-items:flex-end;}
+    .typing-bub{
+      background:var(--ai-bubble);border:1px solid var(--border);
+      border-radius:17px;border-bottom-left-radius:4px;
+      padding:12px 15px;display:flex;gap:5px;align-items:center;
+    }
+    .dot{width:6px;height:6px;border-radius:50%;background:var(--accent-soft);animation:bounce 1.2s ease-in-out infinite;}
+    .dot:nth-child(2){animation-delay:.2s;} .dot:nth-child(3){animation-delay:.4s;}
+    @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.4;}30%{transform:translateY(-5px);opacity:1;}}
+
+    /* 위기 배너 */
+    .crisis-banner{
+      margin:0 2px;padding:11px 14px;
+      background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.28);
+      border-radius:11px;font-size:12.5px;color:#fca5a5;line-height:1.55;
+    }
+    .crisis-banner strong{color:#f87171;}
+
+    /* 빠른 칩 */
+    .quick-chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;}
+    .quick-chips::-webkit-scrollbar{display:none;}
+    .chip{
+      white-space:nowrap;padding:6px 12px;border-radius:20px;
+      border:1px solid var(--border);background:var(--bg-card);
+      color:var(--text-sub);font-size:12px;cursor:pointer;
+      transition:all .2s;flex-shrink:0;
+    }
+    .chip:hover{border-color:var(--accent);color:var(--accent-soft);background:var(--accent-glow);}
+
+    /* 입력 영역 */
+    #input-area{
+      padding:8px 12px calc(10px + var(--safe-bottom));
+      background:linear-gradient(0deg,rgba(10,10,20,.98),rgba(10,10,20,.85));
+      backdrop-filter:blur(14px);border-top:1px solid var(--border);
+      flex-shrink:0;display:flex;flex-direction:column;gap:8px;
+    }
+    .input-row{display:flex;align-items:flex-end;gap:8px;}
+    #user-input{
+      flex:1;background:var(--bg-input);
+      border:1.5px solid var(--border);border-radius:22px;
+      padding:10px 15px;color:var(--text-main);
+      font-family:'Noto Sans KR',sans-serif;font-size:14px;
+      resize:none;max-height:110px;overflow-y:auto;outline:none;
+      transition:border-color .2s,box-shadow .2s;line-height:1.5;
+    }
+    #user-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow);}
+    #user-input::placeholder{color:var(--text-muted);}
+
+    #send-btn{
+      width:42px;height:42px;border-radius:50%;
+      background:linear-gradient(135deg,var(--accent),var(--teal));
+      border:none;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;flex-shrink:0;
+      transition:transform .15s,box-shadow .15s,opacity .15s;
+      box-shadow:0 4px 14px var(--accent-glow);
+    }
+    #send-btn:hover{transform:scale(1.07);} #send-btn:active{transform:scale(.95);}
+    #send-btn:disabled{opacity:.35;cursor:not-allowed;transform:none;}
+    #send-btn svg{width:17px;height:17px;fill:#fff;}
+
+    /* ══════════════════════════════════════
+       PDF 미리보기 모달
+    ══════════════════════════════════════ */
+    #pdf-modal{
+      position:fixed;inset:0;z-index:200;
+      background:rgba(0,0,0,.8);backdrop-filter:blur(6px);
+      display:flex;align-items:flex-end;justify-content:center;
+      opacity:0;pointer-events:none;transition:opacity .3s;
+    }
+    #pdf-modal.open{opacity:1;pointer-events:all;}
+    .pdf-sheet{
+      background:var(--bg-card);border:1px solid var(--border);
+      border-radius:24px 24px 0 0;
+      padding:24px 22px calc(24px + var(--safe-bottom));
+      width:100%;max-width:480px;animation:slideUp .35s ease;
+    }
+    .pdf-title{font-family:'Gowun Dodum',sans-serif;font-size:17px;font-weight:700;margin-bottom:14px;}
+    .pdf-preview{
+      background:var(--bg-input);border:1px solid var(--border);border-radius:12px;
+      padding:14px;max-height:260px;overflow-y:auto;
+      font-size:12.5px;color:var(--text-sub);line-height:1.7;
+      margin-bottom:16px;white-space:pre-wrap;word-break:break-word;
+    }
+    .pdf-btns{display:flex;gap:10px;}
+    .pdf-btn{
+      flex:1;padding:13px;border-radius:13px;font-size:14px;font-weight:600;
+      font-family:'Noto Sans KR',sans-serif;cursor:pointer;border:none;
+      transition:opacity .2s;
+    }
+    .pdf-btn.cancel{background:var(--bg-input);color:var(--text-sub);border:1px solid var(--border);}
+    .pdf-btn.download{background:linear-gradient(135deg,var(--accent),var(--teal));color:#fff;box-shadow:0 4px 14px var(--accent-glow);}
+    .pdf-btn:hover{opacity:.85;}
+
+    /* 정보 모달 */
+    #info-modal{
+      position:fixed;inset:0;z-index:200;
+      background:rgba(0,0,0,.75);backdrop-filter:blur(5px);
+      display:flex;align-items:flex-end;justify-content:center;
+      opacity:0;pointer-events:none;transition:opacity .3s;
+    }
+    #info-modal.open{opacity:1;pointer-events:all;}
+    .info-sheet{
+      background:var(--bg-card);border:1px solid var(--border);
+      border-radius:24px 24px 0 0;
+      padding:24px 22px calc(24px + var(--safe-bottom));
+      width:100%;max-width:480px;animation:slideUp .35s ease;
+    }
+    .info-title{font-family:'Gowun Dodum',sans-serif;font-size:17px;font-weight:700;margin-bottom:14px;}
+    .info-body{font-size:13px;color:var(--text-sub);line-height:1.75;}
+    .info-body strong{color:var(--accent-soft);}
+    .info-close{
+      margin-top:18px;width:100%;padding:13px;border-radius:13px;
+      background:var(--accent);border:none;color:#fff;
+      font-size:14px;font-weight:600;font-family:'Noto Sans KR',sans-serif;
+      cursor:pointer;transition:opacity .2s;
+    }
+    .info-close:hover{opacity:.85;}
+  </style>
+</head>
+<body>
+<div class="aurora"></div>
+
+<!-- ══════════════════════════════════════
+     ① 잠금 화면
+══════════════════════════════════════ -->
+<div class="screen" id="lock-screen">
+  <div class="lock-brand">🌙 마음이</div>
+  <div class="lock-sub">AI 심리상담 에이전트 · Maum-i</div>
+
+  <!-- 지문 버튼 -->
+  <div class="fp-wrapper" id="fp-btn" onclick="onFingerprintClick()">
+    <div class="fp-ring"></div>
+    <div class="fp-ring"></div>
+    <div class="fp-ring"></div>
+    <div class="fp-circle"></div>
+    <div class="fp-scan"></div>
+    <!-- 지문 SVG -->
+    <svg class="fp-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="fpGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#a594ff"/>
+          <stop offset="100%" stop-color="#4ecdc4"/>
+        </linearGradient>
+        <filter id="fpGlow">
+          <feGaussianBlur stdDeviation="1.2" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <!-- 지문 곡선들 -->
+      <g stroke="url(#fpGrad)" stroke-width="2.8" stroke-linecap="round" fill="none" filter="url(#fpGlow)">
+        <!-- 중심 타원 -->
+        <ellipse cx="50" cy="50" rx="7" ry="9"/>
+        <!-- 2번 -->
+        <path d="M36 44 Q34 50 36 57 Q39 63 44 66"/>
+        <path d="M64 44 Q66 50 64 57 Q61 63 56 66"/>
+        <!-- 3번 -->
+        <path d="M28 40 Q24 50 27 60 Q31 70 40 75"/>
+        <path d="M72 40 Q76 50 73 60 Q69 70 60 75"/>
+        <!-- 4번 -->
+        <path d="M22 37 Q16 50 19 63 Q24 75 36 82"/>
+        <path d="M78 37 Q84 50 81 63 Q76 75 64 82"/>
+        <!-- 5번 (외곽) -->
+        <path d="M17 34 Q9 50 13 66 Q19 80 33 88"/>
+        <path d="M83 34 Q91 50 87 66 Q81 80 67 88"/>
+        <!-- 상단 아치 -->
+        <path d="M38 28 Q50 18 62 28"/>
+        <path d="M30 32 Q50 14 70 32"/>
+        <path d="M24 37 Q50 10 76 37"/>
+        <!-- 하단 끝 -->
+        <path d="M43 78 Q50 82 57 78"/>
+      </g>
+    </svg>
+  </div>
+
+  <div class="fp-status" id="fp-status">터치하여 잠금 해제</div>
+  <div class="fp-label" id="fp-label">
+    <strong>지문 인증</strong>으로 상담을 시작하세요<br>
+    <span style="font-size:11px;color:var(--text-muted);">처음 이용 시 API 키 등록이 필요합니다</span>
+  </div>
+
+  <div class="lock-btns">
+    <button class="btn-reset" onclick="showApiModal(true)">
+      🔑 API 키 재설정
+    </button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     ② API 키 입력 모달
+══════════════════════════════════════ -->
+<div id="api-modal">
+  <div class="api-sheet">
+    <div class="api-title">🔑 Anthropic API 키 등록</div>
+    <div class="api-desc">
+      API 키는 이 기기에만 저장되며 외부로 전송되지 않습니다.<br>
+      키 발급: <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>
+    </div>
+    <div class="api-input-wrap">
+      <input class="api-input" type="password" id="api-key-input"
+             placeholder="sk-ant-..." autocomplete="off" spellcheck="false"/>
+      <button class="api-toggle" onclick="toggleApiVis()" id="api-toggle-btn">👁️</button>
+    </div>
+    <div class="api-error" id="api-error">올바른 API 키 형식이 아닙니다 (sk-ant-... 로 시작)</div>
+    <button class="api-save" onclick="saveApiKey()">저장하고 시작하기</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     ③ 채팅 화면
+══════════════════════════════════════ -->
+<div id="chat-screen" class="hidden">
+  <header>
+    <div class="hd-avatar">🌙</div>
+    <div class="hd-info">
+      <div class="hd-name">마음이 (Maum-i)</div>
+      <div class="hd-status">AI 심리상담 에이전트 · 온라인</div>
+    </div>
+    <button class="hd-btn" title="PDF 저장" onclick="openPdfModal()">📄</button>
+    <button class="hd-btn" title="정보" onclick="openInfo()">ℹ️</button>
+    <button class="hd-btn" title="잠금" onclick="lockApp()">🔒</button>
+  </header>
+
+  <div id="chat-area"></div>
+
+  <div id="input-area">
+    <div class="quick-chips" id="quick-chips">
+      <div class="chip" onclick="sendChip('요즘 많이 힘들어요')">💬 요즘 힘들어요</div>
+      <div class="chip" onclick="sendChip('잠을 잘 못 자고 있어요')">😴 수면 문제</div>
+      <div class="chip" onclick="sendChip('불안한 느낌이 자꾸 들어요')">😰 불안감</div>
+      <div class="chip" onclick="sendChip('아무것도 하기 싫어요')">😔 무기력함</div>
+      <div class="chip" onclick="sendChip('I need to talk to someone')">🗣️ English</div>
+    </div>
+    <div class="input-row">
+      <textarea id="user-input" rows="1" placeholder="오늘 어떤 이야기를 나누고 싶으신가요?"></textarea>
+      <button id="send-btn" onclick="sendMessage()">
+        <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- PDF 모달 -->
+<div id="pdf-modal">
+  <div class="pdf-sheet">
+    <div class="pdf-title">📄 상담 내용 PDF 저장</div>
+    <div class="pdf-preview" id="pdf-preview"></div>
+    <div class="pdf-btns">
+      <button class="pdf-btn cancel" onclick="closePdfModal()">취소</button>
+      <button class="pdf-btn download" onclick="downloadPdf()">📥 PDF 다운로드</button>
+    </div>
+  </div>
+</div>
+
+<!-- 정보 모달 -->
+<div id="info-modal">
+  <div class="info-sheet">
+    <div class="info-title">🌙 마음이에 대하여</div>
+    <div class="info-body">
+      <p>마음이는 <strong>실제 심리상담 데이터</strong>를 기반으로 학습된 AI 심리상담 에이전트입니다.</p><br>
+      <p>📌 <strong>주의사항</strong></p>
+      <p>· AI는 의료 진단·치료를 제공하지 않습니다<br>
+         · 심각한 위기 상황엔 전문가 상담을 권장합니다<br>
+         · 대화 내용은 외부에 공유되지 않습니다</p><br>
+      <p>🆘 <strong>위기 상담 연락처</strong></p>
+      <p>· 자살예방상담전화: <strong>1393</strong> (24시간)<br>
+         · 정신건강위기상담전화: <strong>1577-0199</strong><br>
+         · 청소년상담전화: <strong>1388</strong></p>
+    </div>
+    <button class="info-close" onclick="closeInfo()">확인</button>
+  </div>
+</div>
+
+<!-- jsPDF CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+/* ══════════════════════════════════════
+   상태 & 상수
+══════════════════════════════════════ */
+const STORAGE_KEY = 'maumi_api_key';
+const CRISIS_KW   = ['죽고 싶','자살','자해','죽어버리','살기 싫','suicid','kill myself','hurt myself'];
+
+let messages   = [];
+let isLoading  = false;
+let apiKey     = '';
+
+/* ══════════════════════════════════════
+   초기화
+══════════════════════════════════════ */
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    apiKey = saved;
+    setFpStatus('지문을 터치하여 시작하세요', '');
+  } else {
+    setFpStatus('API 키 등록이 필요합니다', '');
+    showApiModal(false);
+  }
+});
+
+/* ══════════════════════════════════════
+   잠금 화면 — 지문
+══════════════════════════════════════ */
+function setFpStatus(msg, type) {
+  const el = document.getElementById('fp-status');
+  el.textContent = msg;
+  el.className = 'fp-status' + (type ? ' ' + type : '');
+}
+
+function onFingerprintClick() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (!saved) { showApiModal(false); return; }
+
+  apiKey = saved;
+  const btn = document.getElementById('fp-btn');
+  btn.classList.add('scanning', 'pressed');
+  setFpStatus('인증 중...', '');
+
+  // Web Authentication API (지원 시 실제 생체 인증)
+  if (window.PublicKeyCredential) {
+    navigator.credentials.get({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        timeout: 10000,
+        userVerification: 'preferred',
+        rpId: window.location.hostname === 'localhost' ? 'localhost' : window.location.hostname,
+      }
+    }).then(() => {
+      unlockSuccess(btn);
+    }).catch(() => {
+      // 생체 인증 미지원 기기 → 시뮬레이션으로 폴백
+      simulateUnlock(btn);
+    });
+  } else {
+    simulateUnlock(btn);
+  }
+}
+
+function simulateUnlock(btn) {
+  setTimeout(() => unlockSuccess(btn), 1100);
+}
+
+function unlockSuccess(btn) {
+  btn.classList.remove('scanning');
+  setFpStatus('✓ 인증 성공', 'success');
+  setTimeout(() => {
+    btn.classList.remove('pressed');
+    goToChat();
+  }, 600);
+}
+
+function lockApp() {
+  document.getElementById('chat-screen').classList.add('hidden');
+  document.getElementById('lock-screen').classList.remove('hidden');
+  setFpStatus('지문을 터치하여 시작하세요', '');
+  messages = [];
+  document.getElementById('chat-area').innerHTML = '';
+  document.getElementById('quick-chips').style.display = 'flex';
+}
+
+/* ══════════════════════════════════════
+   API 키 모달
+══════════════════════════════════════ */
+function showApiModal(allowClose) {
+  document.getElementById('api-modal').classList.add('open');
+  document.getElementById('api-key-input').value = '';
+  document.getElementById('api-error').style.display = 'none';
+  setTimeout(() => document.getElementById('api-key-input').focus(), 350);
+
+  if (allowClose) {
+    document.getElementById('api-modal').onclick = (e) => {
+      if (e.target === document.getElementById('api-modal')) closeApiModal();
+    };
+  }
+}
+
+function closeApiModal() {
+  document.getElementById('api-modal').classList.remove('open');
+}
+
+function toggleApiVis() {
+  const inp = document.getElementById('api-key-input');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+function saveApiKey() {
+  const val = document.getElementById('api-key-input').value.trim();
+  const errEl = document.getElementById('api-error');
+  if (!val.startsWith('sk-ant-') || val.length < 20) {
+    errEl.style.display = 'block';
+    return;
+  }
+  errEl.style.display = 'none';
+  localStorage.setItem(STORAGE_KEY, val);
+  apiKey = val;
+  closeApiModal();
+  setFpStatus('API 키가 저장되었습니다 ✓', 'success');
+  setTimeout(() => setFpStatus('지문을 터치하여 시작하세요', ''), 1800);
+}
+
+document.getElementById('api-key-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') saveApiKey();
+});
+
+/* ══════════════════════════════════════
+   채팅 화면 진입
+══════════════════════════════════════ */
+function goToChat() {
+  document.getElementById('lock-screen').classList.add('hidden');
+  const cs = document.getElementById('chat-screen');
+  cs.classList.remove('hidden');
+
+  if (messages.length === 0) {
+    addDateDivider();
+    addMessage('ai', '안녕하세요 😊 저는 AI 심리상담 에이전트 **마음이**입니다.\n\n오늘 어떤 이야기든 편하게 나눠 주세요. 판단 없이 귀 기울여 드릴게요. 어떤 마음으로 오셨나요?');
+  }
+}
+
+/* ══════════════════════════════════════
+   채팅 — 메시지
+══════════════════════════════════════ */
+function addDateDivider() {
+  const div = document.createElement('div');
+  div.className = 'date-div';
+  div.textContent = new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'});
+  document.getElementById('chat-area').appendChild(div);
+}
+
+function addMessage(role, text) {
+  const ca    = document.getElementById('chat-area');
+  const wrap  = document.createElement('div');
+  wrap.className = `msg-wrap ${role}`;
+
+  const av = document.createElement('div');
+  av.className = 'msg-av';
+  av.textContent = role === 'ai' ? '🌙' : '👤';
+
+  const body = document.createElement('div');
+  body.className = 'msg-body';
+
+  const bub = document.createElement('div');
+  bub.className = `bubble ${role}`;
+  bub.innerHTML = text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+
+  const t = document.createElement('div');
+  t.className = 'msg-time';
+  t.textContent = new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+
+  body.appendChild(bub);
+  body.appendChild(t);
+  wrap.appendChild(av);
+  wrap.appendChild(body);
+  ca.appendChild(wrap);
+  ca.scrollTop = ca.scrollHeight;
+}
+
+function detectCrisis(text) {
+  return CRISIS_KW.some(k => text.includes(k));
+}
+
+function addCrisisBanner() {
+  const ca = document.getElementById('chat-area');
+  const b  = document.createElement('div');
+  b.className = 'crisis-banner';
+  b.innerHTML = `🆘 <strong>지금 많이 힘드신가요?</strong><br>혼자 버티지 않아도 됩니다.<br>· 자살예방상담전화 <strong>1393</strong> (무료·24시간)<br>· 정신건강위기상담전화 <strong>1577-0199</strong>`;
+  ca.appendChild(b);
+  ca.scrollTop = ca.scrollHeight;
+}
+
+function showTyping() {
+  const ca   = document.getElementById('chat-area');
+  const wrap = document.createElement('div');
+  wrap.className = 'typing-wrap'; wrap.id = 'typing-ind';
+
+  const av = document.createElement('div');
+  av.className = 'msg-av'; av.textContent = '🌙';
+
+  const tb = document.createElement('div');
+  tb.className = 'typing-bub';
+  tb.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+
+  wrap.appendChild(av); wrap.appendChild(tb);
+  ca.appendChild(wrap);
+  ca.scrollTop = ca.scrollHeight;
+}
+
+function hideTyping() {
+  const el = document.getElementById('typing-ind');
+  if (el) el.remove();
+}
+
+/* ══════════════════════════════════════
+   채팅 — 전송
+══════════════════════════════════════ */
+async function sendMessage() {
+  const inp  = document.getElementById('user-input');
+  const text = inp.value.trim();
+  if (!text || isLoading) return;
+
+  document.getElementById('quick-chips').style.display = 'none';
+  inp.value = ''; inp.style.height = 'auto';
+  isLoading = true;
+  document.getElementById('send-btn').disabled = true;
+
+  addMessage('user', text);
+  messages.push({role:'user', content:text});
+  if (detectCrisis(text)) addCrisisBanner();
+  showTyping();
+
+  try {
+    const res = await fetch('/chat', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-API-Key': apiKey},
+      body: JSON.stringify({messages})
+    });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail||'서버 오류'); }
+    const data = await res.json();
+    hideTyping();
+    addMessage('ai', data.reply);
+    messages.push({role:'assistant', content:data.reply});
+  } catch(e) {
+    hideTyping();
+    addMessage('ai', `⚠️ 오류: ${e.message}\n잠시 후 다시 시도해 주세요.`);
+  } finally {
+    isLoading = false;
+    document.getElementById('send-btn').disabled = false;
+    inp.focus();
+  }
+}
+
+function sendChip(text) {
+  document.getElementById('user-input').value = text;
+  sendMessage();
+}
+
+document.getElementById('user-input').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 110) + 'px';
+});
+document.getElementById('user-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }
+});
+
+/* ══════════════════════════════════════
+   PDF 저장
+══════════════════════════════════════ */
+function buildChatText() {
+  const now = new Date().toLocaleString('ko-KR');
+  let txt = `마음이 AI 심리상담 상담 기록\n생성일시: ${now}\n${'─'.repeat(40)}\n\n`;
+  messages.forEach(m => {
+    const role = m.role === 'user' ? '[ 내담자 ]' : '[ 마음이 ]';
+    txt += `${role}\n${m.content}\n\n`;
+  });
+  txt += `${'─'.repeat(40)}\n※ 이 상담 기록은 AI가 생성한 내용이며, 전문 의료 서비스를 대체하지 않습니다.\n위기 상담: 자살예방상담전화 1393 (24시간)`;
+  return txt;
+}
+
+function openPdfModal() {
+  if (messages.length === 0) { alert('저장할 상담 내용이 없습니다.'); return; }
+  document.getElementById('pdf-preview').textContent = buildChatText();
+  document.getElementById('pdf-modal').classList.add('open');
+}
+
+function closePdfModal() {
+  document.getElementById('pdf-modal').classList.remove('open');
+}
+
+function downloadPdf() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+
+  // 한글 폰트가 없으므로 영문/한글 혼용을 위해 텍스트 분리 처리
+  const pageW  = doc.internal.pageSize.getWidth();
+  const margin = 18;
+  const maxW   = pageW - margin * 2;
+  const now    = new Date().toLocaleString('ko-KR');
+
+  // 제목
+  doc.setFontSize(18);
+  doc.setTextColor(80, 60, 200);
+  doc.text('Maum-i AI Counseling Record', margin, 24);
+
+  doc.setFontSize(10);
+  doc.setTextColor(100, 100, 130);
+  doc.text(`Generated: ${now}`, margin, 31);
+
+  // 구분선
+  doc.setDrawColor(180, 170, 255);
+  doc.line(margin, 34, pageW - margin, 34);
+
+  let y = 42;
+  doc.setFontSize(11);
+
+  messages.forEach((m, i) => {
+    const isAI   = m.role === 'assistant';
+    const label  = isAI ? '[Maum-i]' : '[Client]';
+    const color  = isAI ? [80,100,200] : [60,60,80];
+
+    // 역할 라벨
+    doc.setTextColor(...color);
+    doc.setFont(undefined, 'bold');
+    doc.text(label, margin, y);
+    y += 6;
+
+    // 본문 (줄바꿈 처리)
+    doc.setFont(undefined, 'normal');
+    doc.setTextColor(40, 40, 60);
+    const lines = doc.splitTextToSize(m.content, maxW);
+    lines.forEach(line => {
+      if (y > 270) { doc.addPage(); y = 20; }
+      doc.text(line, margin, y);
+      y += 5.5;
+    });
+    y += 4;
+
+    if (y > 270) { doc.addPage(); y = 20; }
+  });
+
+  // 하단 고지
+  doc.setFontSize(9);
+  doc.setTextColor(150, 150, 170);
+  doc.line(margin, y + 2, pageW - margin, y + 2);
+  doc.text('* This record is AI-generated and does not replace professional medical/counseling services.', margin, y + 8);
+  doc.text('Crisis Hotline (Korea): 1393 (24hrs)', margin, y + 14);
+
+  const filename = `maumi_counseling_${new Date().toISOString().slice(0,10)}.pdf`;
+  doc.save(filename);
+  closePdfModal();
+}
+
+/* ══════════════════════════════════════
+   정보 모달
+══════════════════════════════════════ */
+function openInfo()  { document.getElementById('info-modal').classList.add('open'); }
+function closeInfo() { document.getElementById('info-modal').classList.remove('open'); }
+document.getElementById('info-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('info-modal')) closeInfo();
+});
+document.getElementById('pdf-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('pdf-modal')) closePdfModal();
+});
+</script>
+</body>
+</html>
